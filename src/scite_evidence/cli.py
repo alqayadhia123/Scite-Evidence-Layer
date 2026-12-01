@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from .audit import AuditLog
 from .client import SciteMCPClient
 from .config import Settings
+from .research_store import ResearchStore
 from .workflows import EvidenceWorkflow
 
 
@@ -22,7 +23,11 @@ async def _run(args: argparse.Namespace) -> int:
         result = AuditLog(audit_path).verify()
     else:
         settings = Settings.from_env()
-        workflow = EvidenceWorkflow(SciteMCPClient(settings), AuditLog(settings.audit_path))
+        workflow = EvidenceWorkflow(
+            SciteMCPClient(settings),
+            AuditLog(settings.audit_path),
+            ResearchStore(settings.research_db_path),
+        )
         if args.command == "list-tools":
             result = await workflow.discover_tools()
         elif args.command == "call-tool":
@@ -33,6 +38,8 @@ async def _run(args: argparse.Namespace) -> int:
             if not isinstance(arguments, dict):
                 raise SystemExit("--arguments must decode to a JSON object.")
             result = await workflow.invoke(args.name, arguments)
+        elif args.command == "research-summary":
+            result = workflow.research_summary()
         else:
             raise SystemExit("Unknown command")
 
@@ -48,6 +55,7 @@ def main() -> None:
     call.add_argument("name", help="Exact tool name from list-tools")
     call.add_argument("--arguments", default="{}", help="JSON object matching live inputSchema")
     commands.add_parser("verify-audit", help="Verify local audit chain without Scite credentials")
+    commands.add_parser("research-summary", help="Show structured SQLite screening and search counts")
     try:
         raise SystemExit(asyncio.run(_run(parser.parse_args())))
     except KeyboardInterrupt:
