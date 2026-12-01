@@ -1,0 +1,55 @@
+"""Command line interface for Scite MCP discovery and explicit tool calls."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+
+from .audit import AuditLog
+from .client import SciteMCPClient
+from .config import Settings
+from .workflows import EvidenceWorkflow
+
+
+async def _run(args: argparse.Namespace) -> int:
+    settings = Settings.from_env()
+    client = SciteMCPClient(settings)
+    workflow = EvidenceWorkflow(client, AuditLog(settings.audit_path))
+
+    if args.command == "list-tools":
+        result = await workflow.discover_tools()
+    elif args.command == "call-tool":
+        try:
+            arguments = json.loads(args.arguments)
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"Invalid JSON in --arguments: {exc}") from exc
+        if not isinstance(arguments, dict):
+            raise SystemExit("--arguments must decode to a JSON object.")
+        result = await workflow.invoke(args.name, arguments)
+    elif args.command == "verify-audit":
+        result = workflow.audit_integrity()
+    else:
+        raise SystemExit("Unknown command")
+
+    print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+    return 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="scite-evidence")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list-tools", help="Initialize MCP and discover live tool schemas")
+    call = commands.add_parser("call-tool", help="Call a discovered tool with schema validation")
+    call.add_argument("name", help="Exact tool name from list-tools")
+    call.add_argument("--arguments", default="{}", help="JSON object matching live inputSchema")
+    commands.add_parser("verify-audit", help="Verify the local audit hash chain")
+    try:
+        raise SystemExit(asyncio.run(_run(parser.parse_args())))
+    except KeyboardInterrupt:
+        print("Interrupted.", file=sys.stderr)
+        raise SystemExit(130)
+
+
+if __name__ == "__main__":
+    main()
