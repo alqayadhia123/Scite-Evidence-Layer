@@ -4,7 +4,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
+
+from dotenv import load_dotenv
 
 from .audit import AuditLog
 from .client import SciteMCPClient
@@ -13,24 +16,25 @@ from .workflows import EvidenceWorkflow
 
 
 async def _run(args: argparse.Namespace) -> int:
-    settings = Settings.from_env()
-    client = SciteMCPClient(settings)
-    workflow = EvidenceWorkflow(client, AuditLog(settings.audit_path))
-
-    if args.command == "list-tools":
-        result = await workflow.discover_tools()
-    elif args.command == "call-tool":
-        try:
-            arguments = json.loads(args.arguments)
-        except json.JSONDecodeError as exc:
-            raise SystemExit(f"Invalid JSON in --arguments: {exc}") from exc
-        if not isinstance(arguments, dict):
-            raise SystemExit("--arguments must decode to a JSON object.")
-        result = await workflow.invoke(args.name, arguments)
-    elif args.command == "verify-audit":
-        result = workflow.audit_integrity()
+    if args.command == "verify-audit":
+        load_dotenv()
+        audit_path = os.getenv("SCITE_AUDIT_PATH", "artifacts/audit.jsonl")
+        result = AuditLog(audit_path).verify()
     else:
-        raise SystemExit("Unknown command")
+        settings = Settings.from_env()
+        workflow = EvidenceWorkflow(SciteMCPClient(settings), AuditLog(settings.audit_path))
+        if args.command == "list-tools":
+            result = await workflow.discover_tools()
+        elif args.command == "call-tool":
+            try:
+                arguments = json.loads(args.arguments)
+            except json.JSONDecodeError as exc:
+                raise SystemExit(f"Invalid JSON in --arguments: {exc}") from exc
+            if not isinstance(arguments, dict):
+                raise SystemExit("--arguments must decode to a JSON object.")
+            result = await workflow.invoke(args.name, arguments)
+        else:
+            raise SystemExit("Unknown command")
 
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
     return 0
@@ -43,7 +47,7 @@ def main() -> None:
     call = commands.add_parser("call-tool", help="Call a discovered tool with schema validation")
     call.add_argument("name", help="Exact tool name from list-tools")
     call.add_argument("--arguments", default="{}", help="JSON object matching live inputSchema")
-    commands.add_parser("verify-audit", help="Verify the local audit hash chain")
+    commands.add_parser("verify-audit", help="Verify local audit chain without Scite credentials")
     try:
         raise SystemExit(asyncio.run(_run(parser.parse_args())))
     except KeyboardInterrupt:
