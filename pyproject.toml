@@ -37,3 +37,5 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+extend-exclude = ["notebooks/*.ipynb"]
