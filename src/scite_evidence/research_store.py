@@ -77,6 +77,15 @@ class ResearchStore:
                     result_sha256 TEXT,
                     result_characters INTEGER
                 );
+                CREATE TABLE IF NOT EXISTS agent_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp_utc TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_agent_events_type
+                    ON agent_events(event_type);
                 """
             )
 
@@ -152,6 +161,53 @@ class ResearchStore:
                 ),
             )
             return int(cursor.lastrowid)
+
+    def log_agent_event(self, event_type: str, payload: dict[str, Any]) -> int:
+        """Persist a bounded, secret-redacted orchestration event with a payload digest."""
+        if not event_type.strip():
+            raise ValueError("event_type must be non-empty.")
+        safe_payload = {
+            key: ("[REDACTED]" if any(
+                marker in key.lower()
+                for marker in ("token", "secret", "password", "authorization", "api_key")
+            ) else value)
+            for key, value in payload.items()
+        }
+        serialized = json.dumps(
+            safe_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
+        )
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """INSERT INTO agent_events
+                   (timestamp_utc, event_type, payload_json, payload_sha256)
+                   VALUES (?, ?, ?, ?)""",
+                (
+                    _utc_now(),
+                    event_type,
+                    serialized,
+                    hashlib.sha256(serialized.encode("utf-8")).hexdigest(),
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def search_agent_events(self, event_type: str) -> list[dict[str, Any]]:
+        """Return orchestration events of one exact event type in insertion order."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """SELECT id, timestamp_utc, event_type, payload_json, payload_sha256
+                   FROM agent_events WHERE event_type = ? ORDER BY id""",
+                (event_type,),
+            ).fetchall()
+        return [
+            {
+                "id": row["id"],
+                "timestamp_utc": row["timestamp_utc"],
+                "event_type": row["event_type"],
+                "payload": json.loads(row["payload_json"]),
+                "payload_sha256": row["payload_sha256"],
+            }
+            for row in rows
+        ]
 
     def prisma_summary(self) -> dict[str, Any]:
         with self._connect() as conn:
