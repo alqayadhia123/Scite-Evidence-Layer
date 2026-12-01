@@ -14,7 +14,7 @@ class CitationContext(StrEnum):
     UNKNOWN = "unknown"
 
 
-class EditorialStatusStrEnum:
+class EditorialStatus(StrEnum):
     RETRACTED = "retracted"
     CORRECTED = "corrected"
     EXPRESSION_OF_CONCERN = "expression_of_concern"
@@ -22,7 +22,7 @@ class EditorialStatusStrEnum:
     UNKNOWN = "unknown"
 
 
-class ScreeningDecisionStrEnum:
+class ScreeningDecision(StrEnum):
     INCLUDED = "included"
     EXCLUDED = "excluded"
     PENDING = "pending"
@@ -46,8 +46,8 @@ class EvidenceRecord:
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
-        for key in ("citation_context", "editorial_status"):
-            data[key] = data[key].value
+        data["citation_context"] = self.citation_context.value
+        data["editorial_status"] = self.editorial_status.value
         return data
 
 
