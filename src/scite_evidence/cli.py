@@ -55,7 +55,10 @@ def main() -> None:
     call.add_argument("name", help="Exact tool name from list-tools")
     call.add_argument("--arguments", default="{}", help="JSON object matching live inputSchema")
     commands.add_parser("verify-audit", help="Verify local audit chain without Scite credentials")
-    commands.add_parser("research-summary", help="Show structured SQLite screening and search counts")
+commands.add_parser(
+        "research-summary",
+        help="Show structured SQLite screening and search counts",
+    )
     try:
         raise SystemExit(asyncio.run(_run(parser.parse_args())))
     except KeyboardInterrupt:
