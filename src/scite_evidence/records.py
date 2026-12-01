@@ -14,7 +14,7 @@ class CitationContext(StrEnum):
     UNKNOWN = "unknown"
 
 
-class EditorialStatus(str, Enum):
+class EditorialStatusStrEnum:
     RETRACTED = "retracted"
     CORRECTED = "corrected"
     EXPRESSION_OF_CONCERN = "expression_of_concern"
@@ -22,7 +22,7 @@ class EditorialStatus(str, Enum):
     UNKNOWN = "unknown"
 
 
-class ScreeningDecision(str, Enum):
+class ScreeningDecisionStrEnum:
     INCLUDED = "included"
     EXCLUDED = "excluded"
     PENDING = "pending"
