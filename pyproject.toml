@@ -8,11 +8,12 @@ version = "0.1.0"
 description = "Auditable, schema-driven research workflows over Scite MCP"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Scite Evidence Layer Contributors" }]
 dependencies = [
   "mcp>=2.2,<3",
-  "httpx2>=1.0,<2",
+  "httpx2>=2.0,<3",
   "python-dotenv>=1.0,<2",
   "jsonschema>=4.22,<5",
 ]
