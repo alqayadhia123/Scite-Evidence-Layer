@@ -7,6 +7,8 @@ import logging
 import os
 from typing import Any
 
+import httpx2
+
 from .audit import AuditLog
 from .client import SciteMCPClient
 from .research_store import ResearchStore
@@ -214,7 +216,11 @@ class SciteResearchAgent:
                                             "are withheld from model context."
                                         ),
                                     }
-                                    is_transient = isinstance(exc, (TimeoutError, ConnectionError))
+                                    is_transient = isinstance(
+                                        exc,
+                                        (TimeoutError, ConnectionError,
+                                         httpx2.TimeoutException, httpx2.NetworkError),
+                                    )
                                     retry_allowed = (
                                         is_transient
                                         and attempt < self.max_tool_retries
