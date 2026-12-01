@@ -55,6 +55,9 @@ Research question / claim
 │   ├── client.py          # MCP transport, discovery, schema validation
 │   ├── audit.py           # append-only hash-chained audit log
 │   ├── records.py         # conservative evidence and screening models
+│   ├── research_store.py  # normalized SQLite research event store
+│   ├── security.py        # bounded untrusted tool-result serialization
+│   ├── agent.py           # optional asynchronous OpenAI tool-calling loop
 │   └── workflows.py       # Sentinel / Synthesizer / Auditor primitives
 ├── notebooks/
 │   └── kaggle_demo.ipynb  # Kaggle-ready connection and discovery walkthrough
@@ -93,7 +96,9 @@ python -m venv .venv
 source .venv/bin/activate
 # Windows PowerShell: .venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
-pip install -e ".[dev]"\n# Optional: install OpenAI tool-calling agent support\npip install -e ".[agent]"
+pip install -e ".[dev]"
+# Optional: install OpenAI tool-calling agent support
+pip install -e ".[agent]"
 cp .env.example .env
 ```
 
@@ -105,6 +110,12 @@ SCITE_API_TOKEN=replace_with_your_scite_token
 SCITE_TIMEOUT_SECONDS=45
 SCITE_READ_TIMEOUT_SECONDS=180
 SCITE_AUDIT_PATH=artifacts/audit.jsonl
+SCITE_RESEARCH_DB_PATH=artifacts/research.sqlite3
+SCITE_MAX_TOOL_OUTPUT_CHARS=12000
+SCITE_MAX_AGENT_STEPS=8
+# Optional agent only
+OPENAI_API_KEY=replace_with_your_openai_key
+OPENAI_MODEL=gpt-4o
 ```
 
 Discover live tools and their input schemas:
@@ -141,7 +152,7 @@ async with SciteMCPClient(settings) as client:
     # Invoke only after inspecting the live inputSchema.
 ```
 
-The default one-shot methods remain supported. The optional LLM loop is installed separately with `pip install -e ".[agent]`; it maps discovered MCP tools to model tool calls, validates arguments through the client, bounds returned context, and stops after `SCITE_MAX_AGENT_STEPS`. It does not hard-code Scite tool names.
+The default one-shot methods remain supported. The optional LLM loop is installed separately with `pip install -e ".[agent]"`; it maps discovered MCP tools to model tool calls, validates arguments through the client, bounds returned context, and stops after `SCITE_MAX_AGENT_STEPS`. It does not hard-code Scite tool names.
 
 ## 5. Structured research records
 
@@ -180,7 +191,9 @@ Read [Security](docs/SECURITY.md). The client:
 ## 9. Current limitations
 
 - Live Scite access has not been tested by CI; it requires your own valid token and entitled account.
-- Scite tool names and schemas can change. Runtime discovery is authoritative.\n- Server-to-client MCP requests such as sampling, elicitation, or roots are not enabled by default. Add callbacks only after confirming the Scite server capability and the exact callback API of the pinned SDK; local filesystem roots are intentionally not exposed.\n- Prompt-injection detection is heuristic. Delimiting and context limits reduce exposure but do not replace authorization, tool allow-lists, and human review for consequential decisions.
+- Scite tool names and schemas can change. Runtime discovery is authoritative.
+- Server-to-client MCP requests such as sampling, elicitation, or roots are not enabled by default. Add callbacks only after confirming the Scite server capability and the exact callback API of the pinned SDK; local filesystem roots are intentionally not exposed.
+- Prompt-injection detection is heuristic. Delimiting and context limits reduce exposure but do not replace authorization, tool allow-lists, and human review for consequential decisions.
 - The framework does not independently fetch or parse publisher full text unless a discovered Scite tool provides that content.
 - It does not claim formal PRISMA compliance automatically. A PRISMA flow requires documented databases, complete search strategies, deduplication, screening stages, and counts.
 - No research result should be described as "read in full" unless the workflow actually accessed and assessed the full text.
