@@ -122,6 +122,24 @@ class SciteMCPClient:
             async with self.session() as client:
                 return await self._discover(client, refresh=True)
 
+    @staticmethod
+    def validate_arguments(
+        tool_name: str,
+        arguments: dict[str, Any],
+        schema: dict[str, Any],
+    ) -> None:
+        """Validate arguments against the exact JSON Schema returned by MCP."""
+        if not isinstance(arguments, dict):
+            raise TypeError("Tool arguments must be a JSON object.")
+        if not schema:
+            return
+        try:
+            validate(instance=arguments, schema=schema)
+        except SchemaValidationError as exc:
+            raise ValueError(
+                f"Arguments do not match the live schema for {tool_name}: {exc.message}"
+            ) from exc
+
     async def call_tool(
         self,
         name: str,
@@ -143,13 +161,8 @@ class SciteMCPClient:
                     raise ValueError(f"Unknown MCP tool {name!r}. Available tools: {available}")
 
                 schema = tool.get("inputSchema") or {}
-                if validate_schema and schema:
-                    try:
-                        validate(instance=arguments, schema=schema)
-                    except SchemaValidationError as exc:
-                        raise ValueError(
-                            f"Arguments do not match the live schema for {name}: {exc.message}"
-                        ) from exc
+                if validate_schema:
+                    self.validate_arguments(name, arguments, schema)
 
                 result = await client.call_tool(name, arguments)
                 if hasattr(result, "model_dump"):
