@@ -48,7 +48,7 @@ def main() -> None:
         raise SystemExit(asyncio.run(_run(parser.parse_args())))
     except KeyboardInterrupt:
         print("Interrupted.", file=sys.stderr)
-        raise SystemExit(130)
+        raise SystemExit(130) from None
 
 
 if __name__ == "__main__":
