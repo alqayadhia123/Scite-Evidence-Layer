@@ -42,8 +42,12 @@ class SciteResearchAgent:
         self.audit = audit
         self.store = research_store
         self.model = model or os.getenv("OPENAI_MODEL", "gpt-4o")
-        self.max_steps = max_steps or client.settings.max_agent_steps
-        self.max_output_chars = max_output_chars or client.settings.max_tool_output_chars
+        self.max_steps = client.settings.max_agent_steps if max_steps is None else max_steps
+        self.max_output_chars = (
+            client.settings.max_tool_output_chars
+            if max_output_chars is None
+            else max_output_chars
+        )
         if self.max_steps < 1:
             raise ValueError("max_steps must be at least 1.")
         if llm is None:
