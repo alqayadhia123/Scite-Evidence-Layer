@@ -6,8 +6,9 @@ are configured in the supported layer (not as deprecated transport kwargs).
 """
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator
+from typing import Any
 
 import httpx2
 from jsonschema import ValidationError as SchemaValidationError
