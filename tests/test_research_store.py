@@ -25,3 +25,41 @@ def test_invalid_screening_decision_rejected(tmp_path):
     store = ResearchStore(tmp_path / "research.sqlite3")
     with pytest.raises(ValueError):
         store.log_screening("doi:1", "maybe", "uncertain")
+
+
+
+def test_empty_screening_identifier_is_rejected(tmp_path):
+    store = ResearchStore(tmp_path / "research.sqlite3")
+    with pytest.raises(ValueError, match="non-empty"):
+        store.log_screening("", "included", "eligible")
+
+
+def test_empty_screening_reason_is_rejected(tmp_path):
+    store = ResearchStore(tmp_path / "research.sqlite3")
+    with pytest.raises(ValueError, match="non-empty"):
+        store.log_screening("doi:10.1000/example", "included", "")
+
+
+def test_negative_search_record_count_is_rejected(tmp_path):
+    store = ResearchStore(tmp_path / "research.sqlite3")
+    with pytest.raises(ValueError, match="cannot be negative"):
+        store.log_search("query", "scite", -1)
+
+
+def test_duplicate_screening_records_are_not_silently_collapsed(tmp_path):
+    store = ResearchStore(tmp_path / "research.sqlite3")
+    first = store.log_screening(
+        "doi:10.1000/example",
+        "pending",
+        "title abstract review pending",
+        stage="title_abstract",
+    )
+    second = store.log_screening(
+        "doi:10.1000/example",
+        "included",
+        "eligible for full text",
+        stage="full_text",
+    )
+
+    assert first != second
+    assert store.prisma_summary()["screening_decisions_recorded"] == 2
