@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import httpx2
+
 from scite_evidence.agent import SciteResearchAgent
 from scite_evidence.audit import AuditLog
 from scite_evidence.research_store import ResearchStore
@@ -232,7 +234,12 @@ class RecoveringClient(FakeClient):
         self.invocations.append((name, arguments))
         if self.failures_remaining:
             self.failures_remaining -= 1
-            raise TimeoutError("temporary timeout")
+            error = (
+                httpx2.ConnectError("temporary connection failure")
+                if self.failures_remaining == 1
+                else httpx2.ReadTimeout("temporary read timeout")
+            )
+            raise error
         return {"isError": False, "content": [{"type": "text", "text": "recovered"}]}
 
 
