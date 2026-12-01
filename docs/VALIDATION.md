@@ -10,9 +10,9 @@
 - [ ] Unknown tool names are rejected.
 - [ ] Invalid arguments are rejected against the live JSON Schema.
 - [ ] Tool-level errors are preserved.
-- [ ] Notebook parses as valid nbformat.
+- [ ] Notebook parses as valid nbformat.\n- [ ] Persistent client opens once and closes cleanly; repeated close is safe.\n- [ ] Tool results are bounded, hashed, and delimited as untrusted.\n- [ ] SQLite search, screening, and tool-call summaries are queryable.\n- [ ] Agent uses only live-discovered tools and stops at configured step limit.\n- [ ] Optional OpenAI dependency is not required for offline core tests.
 
-## Live integration validation (requires user credentials)
+## Protocol capability validation\n\n- [ ] Inspect Scite server capabilities during a live session.\n- [ ] Do not claim sampling, elicitation, or roots support unless the server advertises it and the pinned SDK callback path is implemented and tested.\n- [ ] Verify that no local filesystem roots are exposed by default.\n\n## Live integration validation (requires user credentials)
 
 - [ ] Scite MCP endpoint reachable over HTTPS.
 - [ ] Authentication succeeds with user's token or approved OAuth path.
