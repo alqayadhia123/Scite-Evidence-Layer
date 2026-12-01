@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scite-evidence-layer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Auditable, schema-driven research workflows over Scite MCP"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,7 +19,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+agent = ["openai>=1.50,<3"]
 dev = ["pytest>=8,<9", "pytest-asyncio>=0.24,<2", "ruff>=0.8,<1"]
+all = ["openai>=1.50,<3", "pytest>=8,<9", "pytest-asyncio>=0.24,<2", "ruff>=0.8,<1"]
 
 [project.scripts]
 scite-evidence = "scite_evidence.cli:main"
