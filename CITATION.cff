@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software in research, please cite the repository."
+title: "Scite Evidence Layer"
+type: software
+authors:
+  - family-names: "Contributors"
+version: 0.1.0
+date-released: 2026-12-01
+repository-code: "https://github.com/alqayadhia123/Scite-Evidence-Layer"
