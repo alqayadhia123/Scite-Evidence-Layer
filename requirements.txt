@@ -5,3 +5,6 @@ jsonschema>=4.22,<5
 pytest>=8,<9
 pytest-asyncio>=0.24,<2
 ruff>=0.8,<1
+
+# Optional LLM orchestration dependency: pip install -e ".[agent]"
+# openai>=1.50,<3

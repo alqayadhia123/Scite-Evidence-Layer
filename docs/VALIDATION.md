@@ -11,6 +11,17 @@
 - [ ] Invalid arguments are rejected against the live JSON Schema.
 - [ ] Tool-level errors are preserved.
 - [ ] Notebook parses as valid nbformat.
+- [ ] Persistent client opens once and closes cleanly; repeated close is safe.
+- [ ] Tool results are bounded, hashed, and delimited as untrusted.
+- [ ] SQLite search, screening, and tool-call summaries are queryable.
+- [ ] Agent uses only live-discovered tools and stops at configured step limit.
+- [ ] Optional OpenAI dependency is not required for offline core tests.
+
+## Protocol capability validation
+
+- [ ] Inspect Scite server capabilities during a live session.
+- [ ] Do not claim sampling, elicitation, or roots support unless the server advertises it and the pinned SDK callback path is implemented and tested.
+- [ ] Verify that no local filesystem roots are exposed by default.
 
 ## Live integration validation (requires user credentials)
 
