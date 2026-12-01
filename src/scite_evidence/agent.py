@@ -176,7 +176,7 @@ class SciteResearchAgent:
                             arguments = json.loads(tool_call.function.arguments or "{}")
                             if not isinstance(arguments, dict):
                                 raise ValueError("Tool arguments must be a JSON object.")
-                        except (TypeError, ValueError, json.JSONDecodeError):
+                        except (TypeError, ValueError):
                             tool_failures += 1
                             tool_result = {
                                 "isError": True,
