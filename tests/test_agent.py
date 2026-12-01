@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 from scite_evidence.agent import SciteResearchAgent
 from scite_evidence.audit import AuditLog
+from scite_evidence.research_store import ResearchStore
 
 
 class FakeMessage:
@@ -350,3 +351,27 @@ async def test_agent_rejects_invalid_limit_configuration(tmp_path):
         assert "max_iterations" in str(exc)
     else:
         raise AssertionError("zero max_iterations must be rejected")
+
+
+async def test_agent_persists_stop_reason_and_argument_hash_to_sqlite(tmp_path):
+    client = FakeClient()
+    llm = RepeatingToolLLM()
+    store = ResearchStore(tmp_path / "research.sqlite3")
+    agent = SciteResearchAgent(
+        client,
+        AuditLog(tmp_path / "audit.jsonl"),
+        research_store=store,
+        model="test-model",
+        max_iterations=1,
+        max_tool_calls=4,
+        llm=llm,
+    )
+
+    await agent.run("Find evidence.")
+
+    stop_events = store.search_agent_events("max_iterations_reached")
+    call_events = store.search_agent_events("agent_tool_call")
+    assert len(stop_events) == 1
+    assert stop_events[0]["payload"]["iterations_used"] == 1
+    assert len(call_events) == 1
+    assert len(call_events[0]["payload"]["arguments_sha256"]) == 64
