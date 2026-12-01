@@ -207,3 +207,146 @@ async def test_agent_marks_injection_like_tool_output_as_untrusted(tmp_path):
     assert "untrusted_retrieved_data" in str(tool_messages)
     assert "possible_instruction_like_content" in str(tool_messages)
     assert "true" in str(tool_messages).lower()
+
+
+
+class AlwaysFailingClient(FakeClient):
+    async def call_tool(self, name, arguments):
+        self.invocations.append((name, arguments))
+        raise RuntimeError("private server diagnostic password=hunter2")
+
+
+class InvalidArgumentsClient(FakeClient):
+    async def call_tool(self, name, arguments):
+        self.invocations.append((name, arguments))
+        raise ValueError("live schema validation failed")
+
+
+class RecoveringClient(FakeClient):
+    def __init__(self):
+        super().__init__()
+        self.failures_remaining = 2
+
+    async def call_tool(self, name, arguments):
+        self.invocations.append((name, arguments))
+        if self.failures_remaining:
+            self.failures_remaining -= 1
+            raise TimeoutError("temporary timeout")
+        return {"isError": False, "content": [{"type": "text", "text": "recovered"}]}
+
+
+async def test_agent_stops_at_max_iterations_and_records_reason(tmp_path):
+    client = FakeClient()
+    llm = RepeatingToolLLM()
+    audit = AuditLog(tmp_path / "audit.jsonl")
+    agent = SciteResearchAgent(
+        client, audit, model="test-model", max_iterations=3, max_tool_calls=10, llm=llm
+    )
+
+    await agent.run("Find evidence.")
+
+    assert len(client.invocations) == 3
+    events = (tmp_path / "audit.jsonl").read_text()
+    assert '"event":"max_iterations_reached"' in events
+    assert audit.verify()["valid"] is True
+
+
+async def test_agent_enforces_total_tool_call_limit(tmp_path):
+    client = FakeClient()
+    llm = RepeatingToolLLM()
+    agent = SciteResearchAgent(
+        client,
+        AuditLog(tmp_path / "audit.jsonl"),
+        model="test-model",
+        max_iterations=5,
+        max_tool_calls=2,
+        llm=llm,
+    )
+
+    await agent.run("Find evidence.")
+
+    assert len(client.invocations) == 2
+    assert '"event":"max_tool_calls_reached"' in (tmp_path / "audit.jsonl").read_text()
+
+
+async def test_agent_stops_after_total_tool_failure_limit(tmp_path):
+    client = AlwaysFailingClient()
+    llm = RepeatingToolLLM()
+    agent = SciteResearchAgent(
+        client,
+        AuditLog(tmp_path / "audit.jsonl"),
+        model="test-model",
+        max_iterations=8,
+        max_tool_calls=8,
+        max_tool_failures=2,
+        max_tool_retries=0,
+        llm=llm,
+    )
+
+    await agent.run("Find evidence.")
+
+    assert len(client.invocations) == 2
+    audit_text = (tmp_path / "audit.jsonl").read_text()
+    assert '"event":"max_tool_failures_reached"' in audit_text
+    assert "hunter2" not in audit_text
+    assert "private server diagnostic" not in audit_text
+
+
+async def test_agent_does_not_retry_schema_validation_error(tmp_path):
+    client = InvalidArgumentsClient()
+    llm = RepeatingToolLLM()
+    agent = SciteResearchAgent(
+        client,
+        AuditLog(tmp_path / "audit.jsonl"),
+        model="test-model",
+        max_iterations=1,
+        max_tool_calls=5,
+        max_tool_retries=4,
+        llm=llm,
+    )
+
+    await agent.run("Find evidence.")
+
+    assert len(client.invocations) == 1
+
+
+async def test_agent_retries_transient_failures_only_within_budget(tmp_path):
+    client = RecoveringClient()
+    llm = RepeatingToolLLM()
+    agent = SciteResearchAgent(
+        client,
+        AuditLog(tmp_path / "audit.jsonl"),
+        model="test-model",
+        max_iterations=1,
+        max_tool_calls=3,
+        max_tool_failures=3,
+        max_tool_retries=2,
+        llm=llm,
+    )
+
+    await agent.run("Find evidence.")
+
+    assert len(client.invocations) == 3
+    audit_lines = (tmp_path / "audit.jsonl").read_text().splitlines()
+    tool_events = [
+        line for line in audit_lines if '"event":"agent_tool_call"' in line
+    ]
+    assert len(tool_events) == 3
+    assert tool_events[0].find('"is_error":true') >= 0
+    assert tool_events[1].find('"is_error":true') >= 0
+    assert tool_events[2].find('"is_error":false') >= 0
+
+
+async def test_agent_rejects_invalid_limit_configuration(tmp_path):
+    client = FakeClient()
+    try:
+        SciteResearchAgent(
+            client,
+            AuditLog(tmp_path / "audit.jsonl"),
+            max_iterations=0,
+            llm=FakeLLM(),
+        )
+    except ValueError as exc:
+        assert "max_iterations" in str(exc)
+    else:
+        raise AssertionError("zero max_iterations must be rejected")
