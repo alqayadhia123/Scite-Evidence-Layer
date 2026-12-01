@@ -139,7 +139,8 @@ class ResearchStore:
         with self._connect() as conn:
             cursor = conn.execute(
                 """INSERT INTO tool_calls
-                   (timestamp_utc, tool_name, is_error, duration_ms, result_sha256, result_characters)
+                   (timestamp_utc, tool_name, is_error, duration_ms,
+                    result_sha256, result_characters)
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (
                     _utc_now(),
