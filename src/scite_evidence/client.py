@@ -27,6 +27,7 @@ class SciteMCPClient:
         self.settings = settings or Settings.from_env()
         self._stack: AsyncExitStack | None = None
         self._client: Client | None = None
+        self._tools_cache: dict[str, dict[str, Any]] | None = None
         self._lifecycle_lock = asyncio.Lock()
         self._request_lock = asyncio.Lock()
 
@@ -65,6 +66,7 @@ class SciteMCPClient:
                 raise
             self._stack = stack
             self._client = client
+            self._tools_cache = None
 
     async def close(self) -> None:
         """Close the retained transport and HTTP client; safe to call repeatedly."""
@@ -72,6 +74,7 @@ class SciteMCPClient:
             async with self._lifecycle_lock:
                 stack, self._stack = self._stack, None
                 self._client = None
+                self._tools_cache = None
                 if stack is not None:
                     await stack.aclose()
 
@@ -91,18 +94,33 @@ class SciteMCPClient:
         async with AsyncExitStack() as stack:
             yield await self._open(stack)
 
+    async def _discover(self, client: Client, *, refresh: bool = False) -> list[dict[str, Any]]:
+        if client is self._client and self._tools_cache is not None and not refresh:
+            return list(self._tools_cache.values())
+        result = await client.list_tools()
+        tools = [
+            {
+                "name": tool.name,
+                "description": tool.description,
+                "inputSchema": tool.inputSchema,
+            }
+            for tool in result.tools
+        ]
+        if client is self._client:
+            self._tools_cache = {tool["name"]: tool for tool in tools}
+        return tools
+
     async def list_tools(self) -> list[dict[str, Any]]:
+        """Return cached live schemas for a persistent session."""
         async with self._request_lock:
             async with self.session() as client:
-                result = await client.list_tools()
-                return [
-                    {
-                        "name": tool.name,
-                        "description": tool.description,
-                        "inputSchema": tool.inputSchema,
-                    }
-                    for tool in result.tools
-                ]
+                return await self._discover(client)
+
+    async def refresh_tools(self) -> list[dict[str, Any]]:
+        """Refresh tool names and schemas from the server for a persistent session."""
+        async with self._request_lock:
+            async with self.session() as client:
+                return await self._discover(client, refresh=True)
 
     async def call_tool(
         self,
@@ -118,13 +136,13 @@ class SciteMCPClient:
 
         async with self._request_lock:
             async with self.session() as client:
-                tools_result = await client.list_tools()
-                tool = next((item for item in tools_result.tools if item.name == name), None)
+                tools = await self._discover(client)
+                tool = next((item for item in tools if item["name"] == name), None)
                 if tool is None:
-                    available = ", ".join(sorted(item.name for item in tools_result.tools))
+                    available = ", ".join(sorted(item["name"] for item in tools))
                     raise ValueError(f"Unknown MCP tool {name!r}. Available tools: {available}")
 
-                schema = tool.inputSchema or {}
+                schema = tool.get("inputSchema") or {}
                 if validate_schema and schema:
                     try:
                         validate(instance=arguments, schema=schema)
