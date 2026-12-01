@@ -1,5 +1,5 @@
 mcp>=2.2,<3
-httpx2>=1.0,<2
+httpx2>=2.0,<3
 python-dotenv>=1.0,<2
 jsonschema>=4.22,<5
 pytest>=8,<9
