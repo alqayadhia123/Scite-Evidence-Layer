@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scite-evidence-layer"
+version = "0.1.0"
+description = "Auditable, schema-driven research workflows over Scite MCP"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Scite Evidence Layer Contributors" }]
+dependencies = [
+  "mcp>=2.2,<3",
+  "httpx2>=1.0,<2",
+  "python-dotenv>=1.0,<2",
+  "jsonschema>=4.22,<5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9", "pytest-asyncio>=0.24,<2", "ruff>=0.8,<1"]
+
+[project.scripts]
+scite-evidence = "scite_evidence.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
