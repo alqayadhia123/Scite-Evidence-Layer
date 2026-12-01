@@ -134,6 +134,7 @@ The notebook never prints the token. Do not paste secrets into notebook cells, o
 ```bash
 pytest -q
 ruff check .
+ruff format .
 ruff format --check .
 ```
 
