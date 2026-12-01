@@ -1,13 +1,14 @@
-"""Authenticated Scite MCP client using the official Python SDK.
+"""Authenticated MCP client with reusable sessions and live schema validation.
 
-The SDK owns MCP framing, initialization/negotiation, and Streamable HTTP.
-The HTTP client is supplied explicitly so Authorization headers and timeouts
-are configured in the supported layer (not as deprecated transport kwargs).
+The official SDK owns MCP initialization, framing, and Streamable HTTP details.
+A persistent session is opt-in through connect()/close(); one-shot use remains
+supported for CLI calls and short scripts.
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
 import httpx2
@@ -20,39 +21,88 @@ from .config import Settings
 
 
 class SciteMCPClient:
-    """Short-lived async MCP sessions with runtime tool/schema discovery."""
+    """MCP client supporting persistent lifecycle and safe one-shot sessions."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or Settings.from_env()
+        self._stack: AsyncExitStack | None = None
+        self._client: Client | None = None
+        self._lifecycle_lock = asyncio.Lock()
+        self._request_lock = asyncio.Lock()
 
-    @asynccontextmanager
-    async def session(self) -> AsyncIterator[Client]:
+    @property
+    def connected(self) -> bool:
+        return self._client is not None
+
+    async def _open(self, stack: AsyncExitStack) -> Client:
         timeout = httpx2.Timeout(
             self.settings.timeout_seconds,
             read=self.settings.read_timeout_seconds,
         )
-        async with httpx2.AsyncClient(
-            headers={"Authorization": f"Bearer {self.settings.api_token}"},
-            timeout=timeout,
-        ) as http_client:
-            transport = streamable_http_client(
-                self.settings.mcp_url,
-                http_client=http_client,
+        http_client = await stack.enter_async_context(
+            httpx2.AsyncClient(
+                headers={"Authorization": f"Bearer {self.settings.api_token}"},
+                timeout=timeout,
             )
-            async with Client(transport) as client:
-                yield client
+        )
+        transport = streamable_http_client(
+            self.settings.mcp_url,
+            http_client=http_client,
+        )
+        return await stack.enter_async_context(Client(transport))
+
+    async def connect(self) -> None:
+        """Open and retain one initialized MCP session until close() is called."""
+        async with self._lifecycle_lock:
+            if self._client is not None:
+                return
+            stack = AsyncExitStack()
+            await stack.__aenter__()
+            try:
+                client = await self._open(stack)
+            except BaseException:
+                await stack.aclose()
+                raise
+            self._stack = stack
+            self._client = client
+
+    async def close(self) -> None:
+        """Close the retained transport and HTTP client; safe to call repeatedly."""
+        async with self._request_lock:
+            async with self._lifecycle_lock:
+                stack, self._stack = self._stack, None
+                self._client = None
+                if stack is not None:
+                    await stack.aclose()
+
+    async def __aenter__(self) -> SciteMCPClient:
+        await self.connect()
+        return self
+
+    async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        await self.close()
+
+    @asynccontextmanager
+    async def session(self) -> AsyncIterator[Client]:
+        """Yield the persistent client, or create a temporary session if needed."""
+        if self._client is not None:
+            yield self._client
+            return
+        async with AsyncExitStack() as stack:
+            yield await self._open(stack)
 
     async def list_tools(self) -> list[dict[str, Any]]:
-        async with self.session() as client:
-            result = await client.list_tools()
-            return [
-                {
-                    "name": tool.name,
-                    "description": tool.description,
-                    "inputSchema": tool.inputSchema,
-                }
-                for tool in result.tools
-            ]
+        async with self._request_lock:
+            async with self.session() as client:
+                result = await client.list_tools()
+                return [
+                    {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "inputSchema": tool.inputSchema,
+                    }
+                    for tool in result.tools
+                ]
 
     async def call_tool(
         self,
@@ -66,23 +116,24 @@ class SciteMCPClient:
         if not isinstance(arguments, dict):
             raise TypeError("Tool arguments must be a JSON object.")
 
-        async with self.session() as client:
-            tools_result = await client.list_tools()
-            tool = next((item for item in tools_result.tools if item.name == name), None)
-            if tool is None:
-                available = ", ".join(sorted(item.name for item in tools_result.tools))
-                raise ValueError(f"Unknown MCP tool {name!r}. Available tools: {available}")
+        async with self._request_lock:
+            async with self.session() as client:
+                tools_result = await client.list_tools()
+                tool = next((item for item in tools_result.tools if item.name == name), None)
+                if tool is None:
+                    available = ", ".join(sorted(item.name for item in tools_result.tools))
+                    raise ValueError(f"Unknown MCP tool {name!r}. Available tools: {available}")
 
-            schema = tool.inputSchema or {}
-            if validate_schema and schema:
-                try:
-                    validate(instance=arguments, schema=schema)
-                except SchemaValidationError as exc:
-                    raise ValueError(
-                        f"Arguments do not match the live schema for {name}: {exc.message}"
-                    ) from exc
+                schema = tool.inputSchema or {}
+                if validate_schema and schema:
+                    try:
+                        validate(instance=arguments, schema=schema)
+                    except SchemaValidationError as exc:
+                        raise ValueError(
+                            f"Arguments do not match the live schema for {name}: {exc.message}"
+                        ) from exc
 
-            result = await client.call_tool(name, arguments)
-            if hasattr(result, "model_dump"):
-                return result.model_dump(mode="json", by_alias=True)
-            return {"result": str(result)}
+                result = await client.call_tool(name, arguments)
+                if hasattr(result, "model_dump"):
+                    return result.model_dump(mode="json", by_alias=True)
+                return {"result": str(result)}
