@@ -167,7 +167,10 @@ class SciteResearchAgent:
                         }
                     elif tool_calls_used >= self.max_tool_calls:
                         stop_reason = "max_tool_calls_reached"
-                        break
+                        tool_result = {
+                            "isError": True,
+                            "error": "Tool call limit reached; invocation was not executed.",
+                        }
                     else:
                         try:
                             arguments = json.loads(tool_call.function.arguments or "{}")
@@ -266,6 +269,7 @@ class SciteResearchAgent:
                         )
                     if tool_failures >= self.max_tool_failures:
                         stop_reason = "max_tool_failures_reached"
+                    if stop_reason is not None:
                         break
                 if stop_reason is not None:
                     break
