@@ -196,7 +196,9 @@ class SciteResearchAgent:
                                     break
                                 tool_calls_used += 1
                                 try:
-                                    tool_result = await self.client.call_tool(actual_name, arguments)
+                                    tool_result = await self.client.call_tool(
+                                        actual_name, arguments
+                                    )
                                 except Exception as exc:
                                     tool_failures += 1
                                     error_type = type(exc).__name__
