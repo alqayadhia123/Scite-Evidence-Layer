@@ -17,10 +17,14 @@ from .workflows import EvidenceWorkflow
 
 
 async def _run(args: argparse.Namespace) -> int:
-    if args.command == "verify-audit":
+    if args.command in {"verify-audit", "research-summary"}:
         load_dotenv()
-        audit_path = os.getenv("SCITE_AUDIT_PATH", "artifacts/audit.jsonl")
-        result = AuditLog(audit_path).verify()
+        if args.command == "verify-audit":
+            audit_path = os.getenv("SCITE_AUDIT_PATH", "artifacts/audit.jsonl")
+            result = AuditLog(audit_path).verify()
+        else:
+            db_path = os.getenv("SCITE_RESEARCH_DB_PATH", "artifacts/research.sqlite3")
+            result = ResearchStore(db_path).prisma_summary()
     else:
         settings = Settings.from_env()
         workflow = EvidenceWorkflow(
@@ -38,8 +42,6 @@ async def _run(args: argparse.Namespace) -> int:
             if not isinstance(arguments, dict):
                 raise SystemExit("--arguments must decode to a JSON object.")
             result = await workflow.invoke(args.name, arguments)
-        elif args.command == "research-summary":
-            result = workflow.research_summary()
         else:
             raise SystemExit("Unknown command")
 
