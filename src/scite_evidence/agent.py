@@ -128,7 +128,9 @@ class SciteResearchAgent:
                                 raise ValueError("Tool arguments must be a JSON object.")
                             tool_result = await self.client.call_tool(actual_name, arguments)
                         except Exception as exc:
-                            logger.warning("MCP tool invocation failed for %s: %s", actual_name, exc)
+                            logger.warning(
+                                "MCP tool invocation failed for %s: %s", actual_name, exc
+                            )
                             tool_result = {"isError": True, "error": str(exc)}
 
                     bounded = prepare_untrusted_result(tool_result, self.max_output_chars)
