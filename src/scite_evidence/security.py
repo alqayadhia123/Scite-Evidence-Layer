@@ -36,5 +36,9 @@ def prepare_untrusted_result(raw: Any, max_chars: int = 12_000) -> str:
         "possible_instruction_like_content": detected,
         "preview": serialized[:max_chars],
     }
-    payload = json.dumps(envelope, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+payload = (
+        json.dumps(envelope, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
     return "<untrusted_tool_result>\n" + payload + "\n</untrusted_tool_result>"
