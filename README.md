@@ -152,7 +152,7 @@ async with SciteMCPClient(settings) as client:
     # Invoke only after inspecting the live inputSchema.
 ```
 
-The default one-shot methods remain supported. The optional LLM loop is installed separately with `pip install -e ".[agent]"`; it maps discovered MCP tools to model tool calls, validates arguments through the client, bounds returned context, and stops after `SCITE_MAX_AGENT_STEPS`. It does not hard-code Scite tool names.
+The default one-shot methods remain supported. The optional LLM loop is installed separately with `pip install -e ".[agent]"`; it maps discovered MCP tools to model tool calls, validates arguments through the client, and bounds returned context. The agent independently enforces model iterations (`max_iterations`, with legacy `max_steps` retained), total MCP invocations (`max_tool_calls`), and cumulative failures (`max_tool_failures`). Transient `TimeoutError` and `ConnectionError` failures receive only the configured bounded retries (`max_tool_retries`); schema/argument errors are not retried. Stop reasons and per-attempt argument hashes are recorded in the hash-chained audit log and SQLite event store. Constructor defaults are conservative: tool calls default to the iteration limit, failures to 3, and transient retries to 1.
 
 ## 5. Structured research records
 
