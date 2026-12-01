@@ -129,9 +129,17 @@ class SciteResearchAgent:
                             tool_result = await self.client.call_tool(actual_name, arguments)
                         except Exception as exc:
                             logger.warning(
-                                "MCP tool invocation failed for %s: %s", actual_name, exc
+                                "MCP tool invocation failed for %s (%s)",
+                                actual_name or alias,
+                                type(exc).__name__,
                             )
-                            tool_result = {"isError": True, "error": str(exc)}
+                            tool_result = {
+                                "isError": True,
+                                "error": (
+                                    "MCP tool invocation failed; diagnostic details "
+                                    "are withheld from model context."
+                                ),
+                            }
 
                     bounded = prepare_untrusted_result(tool_result, self.max_output_chars)
                     messages.append(
