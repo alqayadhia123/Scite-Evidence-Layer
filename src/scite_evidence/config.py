@@ -16,7 +16,7 @@ class Settings:
     audit_path: str = "artifacts/audit.jsonl"
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         load_dotenv()
         url = os.getenv("SCITE_MCP_URL", "https://api.scite.ai/mcp").strip()
         token = os.getenv("SCITE_API_TOKEN", "").strip()
